@@ -1,0 +1,11 @@
+# One URL per line. Matching is normalized by removing query strings and trailing slashes.
+# These pages were reviewed and clearly showed closed-role status such as
+# "This Role Is Now Closed" or "no longer accepting applications".
+https://www.cake.me/companies/acti-c23b85/jobs/2543e9
+https://meet.jobs/en/jobs/39617-business-development-representative-manager-saas-%E5%95%86%E6%A5%AD%E9%96%8B%E7%99%BC
+https://www.104.com.tw/job/7bdaj
+https://meet.jobs/zh-TW/jobs/6186-saas-bd%E7%B6%93%E7%90%86%E5%95%86%E5%8B%99%E6%8B%93%E5%B1%95%E7%B6%93%E7%90%86tw
+https://www.alchemygts.com/jobs/Business-Development-Manager-Moving-and-Relocation-18733
+https://www.cake.me/companies/cake/jobs/manager-of-business-development-apac-cakeresume
+https://meet.jobs/en/jobs/26390-apac-sales-manager
+https://goldcard.nat.gov.tw/en/jobs/business-development-manager-e82514a9/

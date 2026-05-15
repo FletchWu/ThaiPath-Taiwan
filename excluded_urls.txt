@@ -1,0 +1,6 @@
+# One URL per line. Matching is normalized by removing query strings and trailing slashes.
+# These are user-level exclusions for roles that should never be emailed even if open.
+# Closed roles belong in closed_role_urls.txt only after the page clearly says
+# "closed", "no longer accepting applications", or an equivalent status.
+https://www.global-e.com/en/careers/
+https://www.104.com.tw/job/910bj

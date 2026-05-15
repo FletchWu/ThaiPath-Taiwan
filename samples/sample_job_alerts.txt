@@ -1,0 +1,47 @@
+Platform: Gmail Job Alert
+Date Found: 2026-05-08
+Job Title: Thai Market E-commerce Operations Specialist
+Company: Formosa Commerce Ltd.
+Location: Taipei / Hybrid
+Salary: NT$58,000-72,000 per month
+Job URL: https://careers.example.com/jobs/thai-market-ecommerce-ops
+Required Languages: Thai native, English business level, Mandarin conversational
+Industry: E-commerce
+Work Permit Mentioned: Visa and ARC work permit support available for qualified foreign professionals.
+Description: Own Thailand marketplace operations, localize product pages, coordinate campaigns, and work with customer success teams across Southeast Asia.
+---
+Platform: Gmail Job Alert
+Date Found: 2026-05-08
+Job Title: Customer Success Associate - SEA
+Company: CloudBridge SaaS
+Location: New Taipei / Remote
+Salary: NT$50,000 monthly
+Job URL: https://cloudbridge.example.com/careers/sea-customer-success
+Required Languages: Thai or Vietnamese, English
+Industry: SaaS, App
+Work Permit Mentioned: Company may assist with work permit after offer.
+Description: Support Southeast Asia customers, onboard app users, translate help content, and report product feedback.
+---
+Platform: Imported Email Text
+Date Found: 2026-05-08
+Job Title: Thai Translator - Mobile Game Localization
+Company: PlayHarbor Studio
+Location: Taipei
+Salary: Negotiable
+Job URL: https://playharbor.example.com/jobs/thai-localization
+Required Languages: Fluent Thai, English
+Industry: Game, Localization
+Work Permit Mentioned: Not specified.
+Description: Translate game events and store copy for Thailand players. Job details are partly unclear and salary is not listed.
+---
+Platform: Gmail Job Alert
+Date Found: 2026-05-08
+Job Title: Thai Restaurant Counter Service
+Company: Siam Quick Eats
+Location: Taichung
+Salary: NT$210 per hour
+Job URL: https://jobs.example.com/siam-counter-service
+Required Languages: Thai, Mandarin Chinese
+Industry: Restaurant
+Work Permit Mentioned: Must already have valid work rights.
+Description: Part-time hourly counter service and cashier role in a restaurant.

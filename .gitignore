@@ -1,0 +1,7 @@
+config/smtp_settings.json
+config/smtp_password.secret
+config/smtp_password.key
+logs/
+output/
+__pycache__/
+inputs/
