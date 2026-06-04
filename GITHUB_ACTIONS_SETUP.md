@@ -6,8 +6,8 @@ It runs every weekday at 9:00 AM Taiwan time:
 
 - GitHub cron: `0 1 * * 1-5`
 - Taiwan time: Monday-Friday, 9:00 AM
-- Recipient: `ahctia@gmail.com`
-- CC: `fletcher1019@gmail.com`
+- Recipient: `fletcher1019@gmail.com`
+- CC: none
 - Sender: Gmail SMTP user from GitHub Secrets
 - Input source: Gmail IMAP job-alert emails, using the same Gmail app password secret
 
@@ -26,8 +26,8 @@ The workflow hardcodes the Gmail SMTP host and recipient addresses:
 
 - `SMTP_HOST`: `smtp.gmail.com`
 - `SMTP_PORT`: `587`
-- `JOB_ALERT_EMAIL_TO`: `ahctia@gmail.com`
-- `JOB_ALERT_EMAIL_CC`: `fletcher1019@gmail.com`
+- `JOB_ALERT_EMAIL_TO`: `fletcher1019@gmail.com`
+- `JOB_ALERT_EMAIL_CC`: empty
 
 The workflow intentionally does not commit local `inputs/` exports to the public repository. It fetches user-owned Gmail job-alert emails over IMAP instead.
 

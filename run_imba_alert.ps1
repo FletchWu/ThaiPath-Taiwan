@@ -21,8 +21,7 @@ try {
         --profile imba `
         --exclude-taiwan-manager-roles `
         --write-excluded `
-        --email-to "ahctia@gmail.com" `
-        --email-cc "fletcher1019@gmail.com" `
+        --email-to "fletcher1019@gmail.com" `
         --send-email `
         --email-attach-outputs
 } catch {
@@ -36,6 +35,5 @@ try {
         -ValidateLinks `
         -SendEmail `
         -EmailAttachOutputs `
-        -EmailTo "ahctia@gmail.com" `
-        -EmailCc "fletcher1019@gmail.com"
+        -EmailTo "fletcher1019@gmail.com"
 }

@@ -61,8 +61,8 @@ The primary schedule is GitHub Actions, so the weekday job alert can run even wh
 
 - Workflow: `.github/workflows/imba-job-alert.yml`
 - Schedule: weekdays at 9:00 AM Taiwan time
-- Recipient: `ahctia@gmail.com`
-- CC: `fletcher1019@gmail.com`
+- Recipient: `fletcher1019@gmail.com`
+- CC: none
 - Required GitHub Secrets: `SMTP_USER`, `SMTP_PASSWORD`
 - Cloud input source: Gmail IMAP job-alert emails using the same Gmail app password
 
