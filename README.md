@@ -1,8 +1,8 @@
 # Thai Taiwan Job Monitor
 
-Python tool for a Thai-speaking foreign worker in Taiwan. It parses job-alert emails or imported files, extracts likely job postings, scores them by fit, and exports ranked CSV and Excel files.
+Python tool for a Thai-speaking foreign worker in Taiwan. It searches public job sources or parses explicitly provided local files, extracts likely job postings, scores them by fit, and exports ranked CSV and Excel files.
 
-It is intentionally local-first. It does not scrape LinkedIn or bot-restricted job boards. Preferred inputs are Gmail messages fetched over IMAP with your own credentials, exported `.eml`/`.mbox`/`.html`/`.txt` email files, CSV exports, RSS-derived CSVs, or company career-page data you are allowed to access.
+It is intentionally privacy-first. The scheduled alert does not inspect Gmail inbox content for job leads; Gmail is used only as the SMTP sender when email delivery is enabled. Job leads should come from public web sources such as company career pages and public job platforms, then each direct job URL is checked before emailing.
 
 ## Setup
 
@@ -53,7 +53,7 @@ $env:JOB_ALERT_EMAIL_TO="recipient@example.com"
 python main.py --input inputs --output-dir output\imba --profile imba --send-email --email-attach-outputs
 ```
 
-For Gmail SMTP, use a Gmail app password rather than your normal account password. You can also send alerts through the Codex Gmail connector, but the scheduled job still needs a recipient address.
+For Gmail SMTP, use a Gmail app password rather than your normal account password. Gmail is used only to send the alert email; it is not used as a job-search source.
 
 ## Scheduled Alerts
 
@@ -64,11 +64,11 @@ The primary schedule is GitHub Actions, so the weekday job alert can run even wh
 - Recipient: `fletcher1019@gmail.com`
 - CC: none
 - Required GitHub Secrets: `SMTP_USER`, `SMTP_PASSWORD`
-- Cloud input source: Gmail IMAP job-alert emails using the same Gmail app password
+- Cloud input source: public web job searches across LinkedIn public job pages, 104, Cake, Yourator, Indeed, and similar direct public job pages
 
 See `GITHUB_ACTIONS_SETUP.md` for the GitHub setup and manual test steps.
 
-Local `inputs/` exports are ignored by git so private job-alert files are not published to the public GitHub repository.
+Local `inputs/` exports are ignored by git so private files are not published to the public GitHub repository. The scheduled alert no longer reads those exports by default.
 
 The Windows Scheduled Task is kept only as a local backup:
 
@@ -91,21 +91,21 @@ You can pass one file, multiple files, or a folder:
 python main.py --input inbox_exports job_alerts.csv samples/sample_job_alerts.txt
 ```
 
-## Optional Gmail IMAP
+## Public Web Search
 
-Gmail access uses IMAP with a Gmail app password. Enable IMAP in Gmail, create an app password, then run:
-
-```powershell
-$env:GMAIL_USER="your.address@gmail.com"
-$env:GMAIL_APP_PASSWORD="your-app-password"
-python main.py --gmail --gmail-query 'SINCE "01-May-2026"' --gmail-limit 50
-```
-
-You can combine Gmail and imported files:
+Use `--public-web` to search public job sources instead of private inbox content:
 
 ```powershell
-python main.py --gmail --input samples/sample_job_alerts.txt --output-dir output
+python main.py --public-web --output-dir output\imba --profile imba --validate-links --write-excluded
 ```
+
+You can pass specific public search queries:
+
+```powershell
+python main.py --public-web --public-query "Thai business development Taiwan" --public-query "Thailand marketing operations Taiwan"
+```
+
+The email workflow validates each direct job page and excludes postings when the URL is missing, points to a generic search/category page, fails to open, or shows closed-role wording such as `This role is now closed`, `no longer accepting applications`, `職缺已關閉`, or similar messages.
 
 ## Output Columns
 

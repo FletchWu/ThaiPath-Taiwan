@@ -16,8 +16,6 @@ jobs:
       SMTP_PORT: "587"
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-      GMAIL_USER: ${{ secrets.SMTP_USER }}
-      GMAIL_APP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       JOB_ALERT_EMAIL_FROM: ${{ secrets.SMTP_USER }}
       JOB_ALERT_EMAIL_TO: fletcher1019@gmail.com
       JOB_ALERT_EMAIL_CC: ""
@@ -42,9 +40,12 @@ jobs:
       - name: Run IMBA job monitor and send email
         run: |
           python main.py \
-            --gmail \
-            --gmail-query 'SINCE "01-May-2026"' \
-            --gmail-limit 50 \
+            --public-web \
+            --public-query "Thai business development Taiwan" \
+            --public-query "Thai Thailand market Taiwan" \
+            --public-query "Southeast Asia growth Taiwan" \
+            --public-query "Thailand marketing operations Taiwan" \
+            --public-max-pages 40 \
             --output-dir "output/imba_${{ steps.date.outputs.date }}" \
             --profile imba \
             --exclude-taiwan-manager-roles \

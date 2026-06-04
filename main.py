@@ -2,8 +2,8 @@
 """
 Thai-speaking worker job alert monitor for Taiwan.
 
-Parses Gmail IMAP messages or imported email/text/HTML/CSV/mbox files, extracts
-job postings, scores them for fit, and exports CSV + Excel workbooks.
+Searches public job pages or parses imported files, scores postings for fit,
+validates open direct job URLs, and exports CSV + Excel workbooks.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from email.policy import default
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterable, Iterator
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urljoin, urlparse
 
 try:
     from openpyxl import Workbook
@@ -134,6 +134,27 @@ GENERIC_JOB_URL_PATTERNS = [
     r"/jobs/search",
     r"/companies\?",
     r"/careers/?$",
+    r"/jobs/?$",
+    r"/search/?",
+]
+
+DEFAULT_PUBLIC_QUERIES = [
+    "Thai business development Taiwan",
+    "Thai Thailand market Taiwan",
+    "Southeast Asia growth Taiwan",
+    "Thailand marketing operations Taiwan",
+    "Thai e-commerce operations Taiwan",
+    "Thailand partnership Taiwan",
+    "Thai international sales Taiwan",
+]
+
+PUBLIC_SEARCH_SOURCES = [
+    ("LinkedIn", "https://www.linkedin.com/jobs/search/?keywords={query}&location=Taiwan"),
+    ("104", "https://www.104.com.tw/jobs/search/?keyword={query}&area=6001001000"),
+    ("Cake", "https://www.cake.me/jobs/open?locale=en"),
+    ("Yourator", "https://www.yourator.co/jobs?query={query}"),
+    ("Indeed", "https://tw.indeed.com/jobs?q={query}&l=Taiwan"),
+    ("Public Web Index", "https://www.bing.com/search?format=rss&q={query}+Taiwan+jobs"),
 ]
 
 CLOSED_ROLE_PATTERNS = [
@@ -642,6 +663,164 @@ def fetch_gmail_documents(
     return docs
 
 
+def fetch_public_web_documents(
+    queries: list[str],
+    *,
+    max_pages: int = 40,
+    max_links_per_search: int = 6,
+    timeout: int = 20,
+) -> list[SourceDocument]:
+    docs: list[SourceDocument] = []
+    seen_urls: set[str] = set()
+
+    for platform, template in PUBLIC_SEARCH_SOURCES:
+        for query in queries:
+            if len(docs) >= max_pages:
+                return docs
+            search_url = template.replace("{query}", quote_plus(query))
+            try:
+                search_html = fetch_url(search_url, timeout=timeout)
+            except RuntimeError as exc:
+                print(f"Warning: public search failed for {platform} ({query}): {exc}", file=sys.stderr)
+                continue
+
+            links = extract_public_job_links(search_html, search_url, platform)
+            for job_url in links[:max_links_per_search]:
+                if len(docs) >= max_pages:
+                    return docs
+                normalized = normalize_url_for_blocklist(job_url)
+                if normalized in seen_urls:
+                    continue
+                seen_urls.add(normalized)
+                try:
+                    job_html = fetch_url(job_url, timeout=timeout)
+                except RuntimeError as exc:
+                    docs.append(
+                        SourceDocument(
+                            platform,
+                            f"Platform: {platform}\nJob URL: {job_url}\nNotes: Public page fetch failed: {exc}",
+                            today(),
+                            job_url,
+                        )
+                    )
+                    continue
+                page_text = html_to_text(job_html)
+                title = extract_html_title(job_html)
+                docs.append(
+                    SourceDocument(
+                        platform,
+                        normalize_text(
+                            "\n".join(
+                                [
+                                    f"Platform: {platform}",
+                                    f"Job URL: {job_url}",
+                                    f"Job Title: {title}" if title else "",
+                                    page_text,
+                                ]
+                            )
+                        ),
+                        today(),
+                        job_url,
+                    )
+                )
+    return docs
+
+
+def fetch_url(url: str, *, timeout: int) -> str:
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 job-alert-public-search",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", 200)
+            if not 200 <= status < 400:
+                raise RuntimeError(f"HTTP {status}")
+            return response.read(2_000_000).decode("utf-8", errors="ignore")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(str(exc.reason)) from exc
+    except TimeoutError as exc:
+        raise RuntimeError("timeout") from exc
+
+
+def extract_public_job_links(raw_html: str, source_url: str, platform: str) -> list[str]:
+    links: list[str] = []
+    seen: set[str] = set()
+
+    def add_candidate(href: str) -> None:
+        href = html.unescape(href).strip()
+        if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
+            return
+        url = urljoin(source_url, href)
+        if not is_probable_direct_job_url(url, platform):
+            return
+        normalized = normalize_url_for_blocklist(url)
+        if normalized in seen:
+            return
+        seen.add(normalized)
+        links.append(url)
+
+    for match in re.finditer(r"""href\s*=\s*["']([^"']+)["']""", raw_html, flags=re.I):
+        add_candidate(match.group(1))
+
+    for match in re.finditer(r"<link>(.*?)</link>", raw_html, flags=re.I | re.S):
+        add_candidate(match.group(1))
+
+    searchable_html = html.unescape(raw_html).replace(r"\u002F", "/").replace(r"\/", "/")
+    direct_patterns = [
+        r"https?://(?:www\.)?linkedin\.com/jobs/view/[0-9A-Za-z_-]+[^\"'<>\s]*",
+        r"https?://(?:www\.)?104\.com\.tw/job/[0-9A-Za-z]+[^\"'<>\s]*",
+        r"https?://(?:www\.)?cake\.me/companies/[^\"'<>\s]+/jobs/[^\"'<>\s]+",
+        r"https?://(?:www\.)?yourator\.co/companies/[^\"'<>\s]+/jobs/[^\"'<>\s]+",
+        r"https?://(?:tw\.)?indeed\.com/viewjob\?[^\"'<>\s]*\bjk=[^\"'<>\s]+",
+        r"/companies/[^\"'<>\s]+/jobs/[^\"'<>\s]+",
+        r"/job/[0-9A-Za-z]+[^\"'<>\s]*",
+        r"/jobs/view/[0-9A-Za-z_-]+[^\"'<>\s]*",
+        r"/viewjob\?[^\"'<>\s]*\bjk=[^\"'<>\s]+",
+    ]
+    for pattern in direct_patterns:
+        for match in re.finditer(pattern, searchable_html, flags=re.I):
+            add_candidate(match.group(0))
+
+    return links
+
+
+def is_probable_direct_job_url(url: str, platform: str) -> bool:
+    parsed = urlparse(url)
+    host = parsed.netloc.lower().replace("www.", "")
+    path = parsed.path.lower()
+    query = parsed.query.lower()
+    if not parsed.scheme.startswith("http") or not host:
+        return False
+    if has_any(url, GENERIC_JOB_URL_PATTERNS):
+        return False
+    if "linkedin.com" in host:
+        return "/jobs/view/" in path
+    if "104.com.tw" in host:
+        return re.search(r"/job/[0-9a-z]+", path) is not None
+    if "cake.me" in host or "cakeresume.com" in host:
+        return re.search(r"/companies/[^/]+/jobs/", path) is not None
+    if "yourator.co" in host:
+        return "/companies/" in path and "/jobs/" in path
+    if "indeed." in host:
+        return "/viewjob" in path or "jk=" in query
+    return "/job" in path or "/jobs/" in path or platform.lower() in host
+
+
+def extract_html_title(raw_html: str) -> str:
+    match = re.search(r"<title[^>]*>(.*?)</title>", raw_html, flags=re.I | re.S)
+    if not match:
+        return ""
+    title = html_to_text(match.group(1))
+    return re.sub(r"\s*[-|]\s*(LinkedIn|104|Cake|Yourator|Indeed).*$", "", title, flags=re.I).strip()
+
+
 def normalize_key(key: str) -> str:
     return re.sub(r"\s+", " ", key.strip().lower())
 
@@ -724,7 +903,11 @@ def extract_postings(docs: Iterable[SourceDocument], salary_threshold: int) -> l
     postings: list[Posting] = []
     seen: set[tuple[str, str, str]] = set()
     for doc in docs:
-        for block in split_candidate_blocks(doc.text):
+        if doc.source_path.lower().startswith(("http://", "https://")):
+            blocks = [doc.text]
+        else:
+            blocks = split_candidate_blocks(doc.text)
+        for block in blocks:
             posting = build_posting(block, doc, salary_threshold)
             if not looks_like_job_posting(posting.raw_text):
                 continue
@@ -890,7 +1073,7 @@ def score_posting(posting: Posting, salary_threshold: int) -> None:
         score -= 4
         notes.append("-4 company not detected")
     if posting.job_url and "linkedin.com" in posting.job_url.lower():
-        notes.append("LinkedIn URL present only because it came from email/import; tool does not scrape LinkedIn")
+        notes.append("Public LinkedIn job URL will be kept only if it opens and does not show closed-role wording")
 
     posting.match_score = max(0, min(score, 100))
     posting.risk_level = risk_level(posting, salary_info)
@@ -1292,7 +1475,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--closed-role-urls", default="closed_role_urls.txt", help="File containing URLs manually confirmed as closed/no longer accepting applications.")
     parser.add_argument("--validate-links", action="store_true", help="Drop postings whose Job URL is missing, generic, or not reachable.")
     parser.add_argument("--skip-email-link-validation", action="store_true", help="Allow email sending without validating Job URLs first.")
-    parser.add_argument("--gmail", action="store_true", help="Fetch messages from Gmail over IMAP.")
+    parser.add_argument("--gmail", action="store_true", help="Disabled for privacy; use --public-web instead.")
     parser.add_argument("--gmail-user", default=os.getenv("GMAIL_USER"), help="Gmail address. Can also use GMAIL_USER.")
     parser.add_argument(
         "--gmail-app-password",
@@ -1302,6 +1485,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--gmail-folder", default="INBOX", help="Gmail IMAP folder/label to read.")
     parser.add_argument("--gmail-query", default="ALL", help='IMAP search query, for example: SINCE "01-May-2026"')
     parser.add_argument("--gmail-limit", type=int, default=50, help="Maximum Gmail messages to fetch.")
+    parser.add_argument("--public-web", action="store_true", help="Search public web job sources instead of private inbox content.")
+    parser.add_argument("--public-query", action="append", default=[], help="Public job search query. Can be repeated. Defaults to IMBA Thai/Taiwan queries.")
+    parser.add_argument("--public-max-pages", type=int, default=40, help="Maximum public job detail pages to fetch.")
+    parser.add_argument("--public-links-per-search", type=int, default=6, help="Maximum candidate job links to inspect per source/query search page.")
+    parser.add_argument("--public-timeout", type=int, default=20, help="HTTP timeout in seconds for public search and job page fetches.")
     parser.add_argument("--send-email", action="store_true", help="Send the alert over SMTP after writing files. Job URLs are validated unless --skip-email-link-validation is set.")
     parser.add_argument("--email-to", default=os.getenv("JOB_ALERT_EMAIL_TO"), help="Recipient email address. Can also use JOB_ALERT_EMAIL_TO.")
     parser.add_argument("--email-cc", default=os.getenv("JOB_ALERT_EMAIL_CC"), help="CC email address(es). Can also use JOB_ALERT_EMAIL_CC. Use comma-separated for multiple.")
@@ -1325,16 +1513,16 @@ def main(argv: list[str] | None = None) -> int:
         docs.extend(read_imported_documents(args.input))
 
     if args.gmail:
-        if not args.gmail_user or not args.gmail_app_password:
-            print("Gmail mode requires --gmail-user and --gmail-app-password or matching env vars.", file=sys.stderr)
-            return 2
+        print("Gmail inbox sourcing is disabled. Use --public-web for public job searches.", file=sys.stderr)
+        return 2
+
+    if args.public_web:
         docs.extend(
-            fetch_gmail_documents(
-                args.gmail_user,
-                args.gmail_app_password,
-                args.gmail_folder,
-                args.gmail_query,
-                args.gmail_limit,
+            fetch_public_web_documents(
+                args.public_query or DEFAULT_PUBLIC_QUERIES,
+                max_pages=args.public_max_pages,
+                max_links_per_search=args.public_links_per_search,
+                timeout=args.public_timeout,
             )
         )
 

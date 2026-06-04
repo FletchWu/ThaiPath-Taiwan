@@ -9,7 +9,7 @@ It runs every weekday at 9:00 AM Taiwan time:
 - Recipient: `fletcher1019@gmail.com`
 - CC: none
 - Sender: Gmail SMTP user from GitHub Secrets
-- Input source: Gmail IMAP job-alert emails, using the same Gmail app password secret
+- Input source: public web job searches, not Gmail inbox content
 
 ## Required GitHub Secrets
 
@@ -29,7 +29,7 @@ The workflow hardcodes the Gmail SMTP host and recipient addresses:
 - `JOB_ALERT_EMAIL_TO`: `fletcher1019@gmail.com`
 - `JOB_ALERT_EMAIL_CC`: empty
 
-The workflow intentionally does not commit local `inputs/` exports to the public repository. It fetches user-owned Gmail job-alert emails over IMAP instead.
+The workflow intentionally does not commit local `inputs/` exports to the public repository. It searches public web job sources instead of reading Gmail messages.
 
 ## Manual Test
 
@@ -40,7 +40,7 @@ After pushing this workflow to GitHub, open:
 The workflow should:
 
 1. Install Python dependencies.
-2. Fetch Gmail job-alert emails with the IMBA non-manager profile.
+2. Search public job sources with the IMBA non-manager profile.
 3. Validate links.
 4. Send the email through Gmail SMTP.
 5. Upload the generated output folder as a workflow artifact.
