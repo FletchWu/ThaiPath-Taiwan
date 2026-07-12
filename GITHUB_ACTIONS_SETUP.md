@@ -22,6 +22,8 @@ Create these secrets:
 - `SMTP_USER`: `fletcher1019@gmail.com`
 - `SMTP_PASSWORD`: your Gmail App Password
 
+If Gmail returns `535 Username and Password not accepted`, create a new Gmail App Password and replace this secret. The normal Google account password will not work.
+
 The workflow hardcodes the Gmail SMTP host and recipient addresses:
 
 - `SMTP_HOST`: `smtp.gmail.com`

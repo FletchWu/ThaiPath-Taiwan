@@ -55,6 +55,14 @@ python main.py --input inputs --output-dir output\imba --profile imba --send-ema
 
 For Gmail SMTP, use a Gmail app password rather than your normal account password. Gmail is used only to send the alert email; it is not used as a job-search source.
 
+To replace an expired local Gmail app password without exposing it in the terminal history, run:
+
+```powershell
+.\set_local_smtp_password.ps1
+```
+
+For GitHub Actions, replace the repository secret named `SMTP_PASSWORD` with the same new app password.
+
 ## Scheduled Alerts
 
 The primary schedule is GitHub Actions, so the weekday job alert can run even when the laptop is shut down or logged out.
