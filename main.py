@@ -28,7 +28,7 @@ from email.policy import default
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterable, Iterator
-from urllib.parse import quote_plus, urljoin, urlparse
+from urllib.parse import quote, quote_plus, urljoin, urlparse, urlsplit, urlunsplit
 
 try:
     from openpyxl import Workbook
@@ -726,9 +726,22 @@ def fetch_public_web_documents(
     return docs
 
 
+def prepare_url_for_request(url: str) -> str:
+    parts = urlsplit(url.strip())
+    netloc = parts.netloc
+    if parts.hostname and any(ord(char) > 127 for char in parts.hostname):
+        ascii_hostname = parts.hostname.encode("idna").decode("ascii")
+        netloc = netloc.replace(parts.hostname, ascii_hostname)
+    path = quote(parts.path, safe="/%:@!$&'()*+,;=-._~")
+    query = quote(parts.query, safe="=&%/:;+?,@!$'()*-._~[]")
+    fragment = quote(parts.fragment, safe="=&%/:;+?,@!$'()*-._~[]")
+    return urlunsplit((parts.scheme, netloc, path, query, fragment))
+
+
 def fetch_url(url: str, *, timeout: int) -> str:
+    request_url = prepare_url_for_request(url)
     request = urllib.request.Request(
-        url,
+        request_url,
         headers={
             "User-Agent": "Mozilla/5.0 job-alert-public-search",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -1151,7 +1164,7 @@ def validate_url(url: str, timeout: int) -> tuple[bool, str]:
     if has_any(url, GENERIC_JOB_URL_PATTERNS):
         return False, "generic search/category/careers page, not a direct job page"
     request = urllib.request.Request(
-        url,
+        prepare_url_for_request(url),
         headers={
             "User-Agent": "Mozilla/5.0 job-alert-link-checker",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -1449,12 +1462,18 @@ def send_email_alert(
             filename=path.name,
         )
 
-    with smtplib.SMTP(smtp_host, smtp_port) as client:
-        if use_tls:
-            client.starttls()
-        if smtp_user:
-            client.login(smtp_user, smtp_password)
-        client.send_message(msg)
+    try:
+        with smtplib.SMTP(smtp_host, smtp_port) as client:
+            if use_tls:
+                client.starttls()
+            if smtp_user:
+                client.login(smtp_user, smtp_password)
+            client.send_message(msg)
+    except smtplib.SMTPAuthenticationError as exc:
+        raise RuntimeError(
+            "SMTP authentication failed. Replace the Gmail app password in the local "
+            "password secret and in the GitHub Actions SMTP_PASSWORD secret."
+        ) from exc
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
